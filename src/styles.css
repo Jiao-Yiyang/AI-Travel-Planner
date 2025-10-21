@@ -1,0 +1,52 @@
+:root{
+	--bg: #0f1724;
+	--card: #0b1220;
+	--muted: #9aa4b2;
+	--accent: #3aa0ff;
+	--glass: rgba(255,255,255,0.03);
+	--radius: 10px;
+}
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,Arial,Helvetica,sans-serif;margin:0;padding:0;background:linear-gradient(180deg,#071226 0%, #081426 60%);color:#e6eef6}
+.app header{background:linear-gradient(90deg,var(--accent),#6ad1ff);color:#062033;padding:18px;border-bottom-left-radius:12px;border-bottom-right-radius:12px}
+.app header h1{margin:0;font-size:20px}
+main{display:flex;gap:16px;padding:20px;max-width:1200px;margin:18px auto}
+.left{flex:0 0 420px;display:flex;flex-direction:column;gap:12px}
+.right{flex:1;background:var(--glass);padding:12px;border-radius:var(--radius);backdrop-filter: blur(6px)}
+
+.card{background:linear-gradient(180deg,rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.04)}
+.card h3{margin:0 0 8px 0}
+
+.speech-input textarea{width:100%;background:transparent;border:1px dashed rgba(255,255,255,0.04);color:inherit;padding:10px;border-radius:8px}
+.controls{margin-top:8px;display:flex;gap:8px}
+.controls button{background:var(--accent);border:none;color:#062033;padding:8px 12px;border-radius:8px;cursor:pointer}
+.controls button[disabled]{opacity:0.5;cursor:not-allowed}
+
+.trip-form label{display:block;color:var(--muted);font-size:12px;margin-top:8px}
+.trip-form input{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+.planner{display:flex;flex-direction:column;gap:12px}
+.planner .budget{font-weight:600;color:var(--accent)}
+.planner .days{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.planner .day{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px}
+
+.saved-trips ul{list-style:none;padding:0;margin:0}
+.saved-trips li{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+.saved-trips .meta{color:var(--muted);font-size:12px}
+.saved-trips .ops button{margin-left:6px;background:transparent;border:1px solid rgba(255,255,255,0.04);padding:6px 8px;border-radius:6px;color:inherit}
+
+.kpi-row{display:flex;gap:8px}
+.kpi{flex:1;padding:12px;border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03)}
+.kpi .value{font-size:18px;font-weight:700}
+.kpi .label{color:var(--muted);font-size:12px}
+
+.pagination{display:flex;gap:6px;align-items:center;margin-top:8px}
+.pagination button{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:6px 10px;border-radius:6px;color:inherit}
+
+.map-root{border-radius:8px;overflow:hidden}
+
+@media (max-width:900px){
+	main{flex-direction:column;padding:12px}
+	.left{flex:1}
+	.planner .days{grid-template-columns:1fr}
+}
