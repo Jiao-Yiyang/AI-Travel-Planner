@@ -13,7 +13,14 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>AI Travel Planner（前端原型）</h1>
+        <div className="brand">
+          <div className="logo" />
+          <h1>AI Travel Planner</h1>
+        </div>
+        <div className="nav">
+          <button className="btn secondary">导出</button>
+          <button className="btn">登录</button>
+        </div>
       </header>
       <main>
         <section className="left">
