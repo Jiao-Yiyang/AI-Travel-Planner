@@ -1,25 +1,30 @@
-const CFG_KEY = 'ai_travel_config_v1'
+import type { ModelConfig } from '../types'
 
-export type ModelConfig = {
-  provider: 'openai' | 'custom'
-  apiKey?: string
-  model?: string
-  endpoint?: string // custom endpoint that accepts POST with { prompt }
+const CFG_KEY = 'ai_travel_deepseek_config_v1'
+
+const defaultConfig: ModelConfig = {
+  apiKey: ''
 }
 
-export function loadConfig(): ModelConfig | null {
+export function loadConfig(): ModelConfig {
   try {
     const raw = localStorage.getItem(CFG_KEY)
-    if (!raw) return null
-    return JSON.parse(raw)
-  } catch (e) {
-    console.warn('loadConfig error', e)
-    return null
+    if (!raw) {
+      return defaultConfig
+    }
+    const parsed = JSON.parse(raw) as Partial<ModelConfig>
+    return {
+      ...defaultConfig,
+      ...parsed,
+    }
+  } catch (error) {
+    console.warn('[config] load failed', error)
+    return defaultConfig
   }
 }
 
-export function saveConfig(cfg: ModelConfig) {
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg))
+export function saveConfig(config: ModelConfig) {
+  localStorage.setItem(CFG_KEY, JSON.stringify(config))
 }
 
 export function clearConfig() {

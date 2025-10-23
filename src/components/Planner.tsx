@@ -31,41 +31,37 @@ export default function Planner({ query }: Props) {
     setError(null)
     if (!query) return
     const cfg = loadConfig()
-    if (!cfg) return
+    if (!cfg?.apiKey) return
 
     const prompt = `请根据用户需求生成结构化旅行行程：${query}。输出 JSON 格式，包含 title, days[], budget 等字段。`
 
     async function callModel() {
       setLoading(true)
       try {
-        if (cfg.provider === 'openai') {
-          const res = await fetch('https://api.openai.com/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${cfg.apiKey}`,
-            },
-            body: JSON.stringify({ model: cfg.model || 'gpt-4o', messages: [{ role: 'user', content: prompt }], temperature: 0.7 }),
-          })
-          const data = await res.json()
-          const content = data?.choices?.[0]?.message?.content
-          if (content) {
-            // 尝试解析 JSON
-            try {
-              const parsed = JSON.parse(content)
-              setPlan(parsed)
-            } catch (e) {
-              setError('解析模型输出失败：返回非 JSON 内容')
-              setPlan({ title: query, days: [{ day: 1, plan: [content] }], budget: '未知' })
-            }
-          } else {
-            setError('模型未返回内容')
+        const res = await fetch('https://api.deepseek.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${cfg.apiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'deepseek-chat',
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.7,
+          }),
+        })
+        const data = await res.json()
+        const content = data?.choices?.[0]?.message?.content
+        if (content) {
+          try {
+            const parsed = JSON.parse(content)
+            setPlan(parsed)
+          } catch (e) {
+            setError('解析模型输出失败：返回非 JSON 内容')
+            setPlan({ title: query, days: [{ day: 1, plan: [content] }], budget: '未知' })
           }
-        } else if (cfg.provider === 'custom' && cfg.endpoint) {
-          const res = await fetch(cfg.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) })
-          const data = await res.json()
-          // assume endpoint returns JSON
-          setPlan(data)
+        } else {
+          setError('模型未返回内容')
         }
       } catch (e: any) {
         setError(String(e?.message || e))
@@ -80,10 +76,10 @@ export default function Planner({ query }: Props) {
   const cfg = loadConfig()
 
   if (!query) return <div className="planner card">请通过语音或文字输入旅行需求并点击“提交生成行程”</div>
-  if (!cfg) return (
+  if (!cfg?.apiKey) return (
     <div className="planner card">
-      <h3>未配置模型</h3>
-      <div>请先在设置中填写模型 API Key 或自定义 endpoint，配置后即可直接生成行程。</div>
+      <h3>未配置 DeepSeek</h3>
+      <div>请在设置中填写 DeepSeek API Key，配置后即可直接生成行程。</div>
     </div>
   )
 
