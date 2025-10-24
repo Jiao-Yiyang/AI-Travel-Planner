@@ -22,9 +22,9 @@ const DestinationPickerMap = ({ value, onSelect }: DestinationPickerMapProps) =>
   const [message, setMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!mapConfig?.amapKey || !containerRef.current) {
+    if (!mapConfig?.amapJsKey || !containerRef.current) {
       setStatus('idle')
-      setMessage('在“配置”页填写高德地图 Key 后即可启用地图选点。')
+      setMessage('在“配置”页填写高德 Web JS Key 后即可启用地图选点。')
       return
     }
 
@@ -33,7 +33,7 @@ const DestinationPickerMap = ({ value, onSelect }: DestinationPickerMapProps) =>
     setMessage('正在加载地图…')
 
     AMapLoader.load({
-      key: mapConfig.amapKey,
+      key: mapConfig.amapJsKey,
       version: '2.0',
       plugins: ['AMap.ToolBar', 'AMap.Scale', 'AMap.Geocoder'],
     })
@@ -122,7 +122,7 @@ const DestinationPickerMap = ({ value, onSelect }: DestinationPickerMapProps) =>
       amapRef.current = null
       geocoderRef.current = null
     }
-  }, [mapConfig?.amapKey])
+  }, [mapConfig?.amapJsKey])
 
   useEffect(() => {
     if (!value || !mapRef.current || !amapRef.current) {
@@ -160,10 +160,10 @@ const DestinationPickerMap = ({ value, onSelect }: DestinationPickerMapProps) =>
     onSelect(null)
   }
 
-  if (!mapConfig?.amapKey) {
+  if (!mapConfig?.amapJsKey) {
     return (
       <div className="destination-picker">
-        <p className="muted">填写高德地图 Key 后即可在此地图中选择目的地。</p>
+        <p className="muted">填写高德 Web JS Key 后即可在此地图中选择目的地。</p>
       </div>
     )
   }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FC } from 'react'
 import { useApp } from '../context/AppContext'
+import { useTheme } from '../context/ThemeContext'
 import AuthModal from './AuthModal'
 
 interface HeaderProps {
@@ -10,6 +11,7 @@ interface HeaderProps {
 
 const Header: FC<HeaderProps> = ({ view, onNavigate }) => {
   const { savedPlans, isLoading, plan, currentUser, authLoading, signOut } = useApp()
+  const { theme, toggleTheme } = useTheme()
   const [showAuth, setShowAuth] = useState(false)
   const [signOutError, setSignOutError] = useState<string | null>(null)
 
@@ -69,6 +71,14 @@ const Header: FC<HeaderProps> = ({ view, onNavigate }) => {
       </nav>
 
       <div className="app-header__actions">
+        <button
+          className="btn ghost theme-toggle"
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+        >
+          {theme === 'dark' ? '浅色模式' : '深色模式'}
+        </button>
         <div className="status-pill">
           <span className={`status-dot ${isLoading ? 'is-active' : ''}`} />
           {statusText}

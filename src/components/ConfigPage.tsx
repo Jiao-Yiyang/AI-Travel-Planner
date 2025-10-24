@@ -44,7 +44,8 @@ const ConfigPage = () => {
 
   const [localMapConfig, setLocalMapConfig] = useState<MapConfig>({
     provider: resolvedMapConfig?.provider ?? 'amap',
-    amapKey: resolvedMapConfig?.amapKey ?? '',
+    amapJsKey: resolvedMapConfig?.amapJsKey ?? '',
+    amapServiceKey: resolvedMapConfig?.amapServiceKey ?? '',
   })
   const [mapStatus, setMapStatus] = useState<TestStatus>('idle')
   const [mapStatusMessage, setMapStatusMessage] = useState('')
@@ -63,7 +64,8 @@ const ConfigPage = () => {
   useEffect(() => {
     setLocalMapConfig({
       provider: resolvedMapConfig?.provider ?? 'amap',
-      amapKey: resolvedMapConfig?.amapKey ?? '',
+      amapJsKey: resolvedMapConfig?.amapJsKey ?? '',
+      amapServiceKey: resolvedMapConfig?.amapServiceKey ?? '',
     })
   }, [resolvedMapConfig])
 
@@ -123,9 +125,10 @@ const ConfigPage = () => {
 
   const handleMapSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const trimmedKey = localMapConfig.amapKey.trim()
+    const trimmedJsKey = localMapConfig.amapJsKey.trim()
+    const trimmedServiceKey = localMapConfig.amapServiceKey.trim()
 
-    if (!trimmedKey) {
+    if (!trimmedJsKey && !trimmedServiceKey) {
       updateMapConfig(null)
       setMapStatus('success')
       setMapStatusMessage('已清除地图服务配置。将回退到默认示例地图。')
@@ -134,7 +137,8 @@ const ConfigPage = () => {
 
     const nextConfig: MapConfig = {
       provider: localMapConfig.provider,
-      amapKey: trimmedKey,
+      amapJsKey: trimmedJsKey,
+      amapServiceKey: trimmedServiceKey,
     }
 
     updateMapConfig(nextConfig)
@@ -145,7 +149,8 @@ const ConfigPage = () => {
   const handleMapReset = () => {
     setLocalMapConfig({
       provider: resolvedMapConfig?.provider ?? 'amap',
-      amapKey: resolvedMapConfig?.amapKey ?? '',
+      amapJsKey: resolvedMapConfig?.amapJsKey ?? '',
+      amapServiceKey: resolvedMapConfig?.amapServiceKey ?? '',
     })
     setMapStatus('idle')
     setMapStatusMessage('')
@@ -286,8 +291,18 @@ const ConfigPage = () => {
                 <input
                   type="password"
                   placeholder="请填写高德开放平台申请的 Web 端 Key"
-                  value={localMapConfig.amapKey}
-                  onChange={(event) => setLocalMapConfig((prev) => ({ ...prev, amapKey: event.target.value }))}
+                  value={localMapConfig.amapJsKey}
+                  onChange={(event) => setLocalMapConfig((prev) => ({ ...prev, amapJsKey: event.target.value }))}
+                />
+              </label>
+
+              <label>
+                <span>Web 服务 Key</span>
+                <input
+                  type="password"
+                  placeholder="用于地理编码、天气等 REST 服务的 Key"
+                  value={localMapConfig.amapServiceKey}
+                  onChange={(event) => setLocalMapConfig((prev) => ({ ...prev, amapServiceKey: event.target.value }))}
                 />
               </label>
 
@@ -304,7 +319,7 @@ const ConfigPage = () => {
                 {mapStatusMessage}
               </div>
             )}
-            <p className="muted">为空保存时将禁用实时导航，仅显示静态示意。</p>
+            <p className="muted">建议分别配置 Web JS Key（加载地图）与 Web 服务 Key（地理编码、天气）。任意一项留空将禁用对应能力。</p>
           </div>
         </section>
       </div>

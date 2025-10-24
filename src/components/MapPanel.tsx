@@ -3,6 +3,7 @@ import AMapLoader from '@amap/amap-jsapi-loader'
 import type { AMap } from '@amap/amap-jsapi-types'
 import { useApp } from '../context/AppContext'
 import type { GeoPoint, TripActivity } from '../types'
+import { geocodeDestination } from '../utils/geocoding'
 
 type MapStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -38,6 +39,8 @@ const MapPanel = () => {
   const [mapMessage, setMapMessage] = useState<string | null>(null)
   const [mapReady, setMapReady] = useState(false)
   const [center, setCenter] = useState<GeoPoint | null>(plan?.mapCenter ?? null)
+  const hasJsKey = Boolean(mapConfig?.amapJsKey)
+  const hasServiceKey = Boolean(mapConfig?.amapServiceKey)
 
   const summary = plan?.summary ?? '等待生成后查看目的地亮点。'
   const previewDays = useMemo(() => plan?.days.slice(0, 3) ?? [], [plan])
@@ -55,7 +58,7 @@ const MapPanel = () => {
   useEffect(() => {
     if (!plan) {
       setCenter(null)
-      if (mapConfig?.amapKey) {
+      if (hasJsKey) {
         setMapStatus('idle')
         setMapMessage('生成完整行程后将自动定位目的地。')
       }
@@ -63,63 +66,122 @@ const MapPanel = () => {
     }
 
     if (plan.mapCenter) {
+      setCenter(plan.mapCenter)
       setMapStatus(mapReady ? 'ready' : 'loading')
       setMapMessage(null)
       return
     }
 
-    if (!mapConfig?.amapKey) {
-      setMapStatus('idle')
-      setMapMessage('配置高德地图 API Key 后即可自动定位目的地。')
+    const queryCandidates = Array.from(
+      new Set(
+        [plan.destinationAddress, plan.destination]
+          .map((value) => (typeof value === 'string' ? value.trim() : ''))
+          .filter((value): value is string => value.length > 0)
+      )
+    )
+
+    if (!queryCandidates.length) {
+      setMapStatus('error')
+      setMapMessage('当前行程未提供明确的目的地名称，无法自动定位。')
       return
     }
 
-    let cancelled = false
-    setMapStatus('loading')
-    setMapMessage('正在定位目的地…')
+  let cancelled = false
+  setMapStatus('loading')
+  setMapMessage('正在定位目的地…')
 
-    const controller = new AbortController()
-    const fetchGeocode = async () => {
-      try {
-        const response = await fetch(
-          `https://restapi.amap.com/v3/geocode/geo?address=${encodeURIComponent(plan.destination)}&key=${mapConfig.amapKey}`,
-          { signal: controller.signal }
-        )
-        const data = await response.json()
-        if (cancelled) return
-        if (data.status === '1' && Array.isArray(data.geocodes) && data.geocodes.length > 0) {
-          const location: string = data.geocodes[0].location
-          const [lngStr, latStr] = location.split(',')
-          const lat = Number.parseFloat(latStr)
-          const lng = Number.parseFloat(lngStr)
-          if (Number.isFinite(lat) && Number.isFinite(lng)) {
-            setCenter({ lat, lng })
-            setMapStatus(mapReady ? 'ready' : 'loading')
-            setMapMessage(null)
-            return
+  const controller = new AbortController()
+  let lastAmapError: string | null = null
+
+    const resolveFromAmap = async (): Promise<GeoPoint | null> => {
+      const serviceKey = mapConfig?.amapServiceKey
+      if (!serviceKey) return null
+
+      for (const candidate of queryCandidates) {
+        try {
+          const response = await fetch(
+            `https://restapi.amap.com/v3/geocode/geo?address=${encodeURIComponent(candidate)}&key=${serviceKey}`,
+            { signal: controller.signal }
+          )
+          const data = await response.json()
+          if (data.status !== '1') {
+            lastAmapError = typeof data.info === 'string' ? data.info : '未知错误'
+          }
+          if (data.status === '1' && Array.isArray(data.geocodes) && data.geocodes.length > 0) {
+            const location: string = data.geocodes[0].location
+            const [lngStr, latStr] = location.split(',')
+            const lat = Number.parseFloat(latStr)
+            const lng = Number.parseFloat(lngStr)
+            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+              if (candidate !== plan.destination) {
+                console.info('[map] 使用更精确的地址完成高德定位：', candidate)
+              }
+              return { lat, lng }
+            }
+          }
+          console.warn('[map] AMap geocode no result', data.info)
+        } catch (error) {
+          if (controller.signal.aborted) return null
+          console.warn('[map] geocode error', error)
+          lastAmapError = error instanceof Error ? error.message : '请求失败'
+        }
+      }
+
+      return null
+    }
+
+    const resolveFromFallback = async (): Promise<GeoPoint | null> => {
+      const [primary, ...rest] = queryCandidates
+      return geocodeDestination(primary, { additionalQueries: rest })
+    }
+
+    const run = async () => {
+      let fallbackUsed = false
+      let point = await resolveFromAmap()
+      if (!point) {
+        point = await resolveFromFallback()
+        if (point) {
+          fallbackUsed = true
+          if (!hasServiceKey) {
+            setMapMessage('使用开放地理数据定位，建议配置高德 Web 服务 Key 获得更精准结果。')
+          } else {
+            const fallbackNote = lastAmapError
+              ? `高德服务暂时不可用（${lastAmapError}），已使用开放地理数据获得大致位置。`
+              : '高德服务暂时不可用，已使用开放地理数据获得大致位置。'
+            setMapMessage(fallbackNote)
           }
         }
-        throw new Error(data.info || '无法解析目的地坐标')
-      } catch (error) {
-        if (cancelled || controller.signal.aborted) return
-        console.warn('[map] geocode error', error)
+      }
+
+      if (cancelled || controller.signal.aborted) return
+
+      if (point) {
+        setCenter(point)
+        setMapStatus(mapReady ? 'ready' : 'loading')
+        if (!fallbackUsed) {
+          setMapMessage(null)
+        }
+      } else {
         setMapStatus('error')
-        setMapMessage('无法获取目的地坐标，请检查目的地名称或稍后重试。')
+        const failureMessage = lastAmapError
+          ? `无法获取目的地坐标，请检查目的地名称或高德 Web 服务 Key（错误：${lastAmapError}）。`
+          : '无法获取目的地坐标，请确认名称或尝试手动选点。'
+        setMapMessage(failureMessage)
       }
     }
 
-    fetchGeocode()
+    run()
 
     return () => {
       cancelled = true
       controller.abort()
     }
-  }, [plan, mapConfig?.amapKey, mapReady])
+  }, [plan, mapConfig?.amapServiceKey, hasServiceKey, hasJsKey, mapReady])
 
   useEffect(() => {
     if (!containerRef.current) return
 
-    if (!mapConfig?.amapKey) {
+    if (!hasJsKey) {
       setMapReady(false)
       setMapStatus('idle')
       if (mapInstanceRef.current) {
@@ -136,7 +198,7 @@ const MapPanel = () => {
     setMapMessage('正在加载高德地图…')
 
     AMapLoader.load({
-      key: mapConfig.amapKey,
+  key: mapConfig.amapJsKey,
       version: '2.0',
       plugins: ['AMap.Scale', 'AMap.ToolBar'],
     })
@@ -178,7 +240,7 @@ const MapPanel = () => {
     return () => {
       disposed = true
     }
-  }, [mapConfig?.amapKey])
+  }, [mapConfig?.amapJsKey])
 
   useEffect(() => {
     const map = mapInstanceRef.current
@@ -244,13 +306,13 @@ const MapPanel = () => {
         </div>
       </header>
       <div className="card__body map-panel__body">
-        {!mapConfig?.amapKey && (
-          <p className="placeholder">在配置页填写高德地图 Key 后，即可启用目的地定位与导航。</p>
+        {!hasJsKey && (
+          <p className="placeholder">在配置页填写高德 Web JS Key 后，即可启用目的地定位与导航。</p>
         )}
 
-        {mapConfig?.amapKey && isLoading && <p className="placeholder">正在解析目的地位置…</p>}
+        {hasJsKey && isLoading && <p className="placeholder">正在解析目的地位置…</p>}
 
-        {mapConfig?.amapKey && (
+        {hasJsKey && (
           <div className="map-wrapper">
             <div ref={containerRef} className="map-canvas" role="presentation" aria-label="旅行目的地地图" />
             <div className="map-sidecar">
@@ -261,6 +323,9 @@ const MapPanel = () => {
                     <p>
                       {plan.startDate} → {plan.endDate} · {plan.travelers} 位旅客
                     </p>
+                    {plan.destinationAddress && (
+                      <p className="map-sidecar__address">{plan.destinationAddress}</p>
+                    )}
                   </div>
                   <p>{summary}</p>
 
@@ -308,6 +373,10 @@ const MapPanel = () => {
                 </>
               ) : (
                 <p className="placeholder">生成行程后可查看目的地亮点与打卡推荐。</p>
+              )}
+
+              {hasJsKey && !hasServiceKey && (
+                <p className="muted">当前未配置 Web 服务 Key，无法自动定位目的地。</p>
               )}
 
               {mapMessage && (

@@ -179,9 +179,30 @@ body {
 
 .header-nav {
 	display: flex;
-	gap: 10px;
+	gap: 12px;
 	justify-content: center;
 	flex: 1;
+	padding: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	border: none;
+	box-shadow: none;
+}
+
+.header-nav .pill {
+	padding: 10px 22px;
+	font-size: 15px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	box-shadow: none;
+}
+
+.header-nav .pill.pill--accent {
+	color: var(--text);
+	background: var(--surface-highlight);
+	border-color: var(--surface-accent-border);
+	box-shadow: 0 10px 28px -18px rgba(56, 189, 248, 0.6);
 }
 
 .user-menu {
@@ -574,7 +595,7 @@ body {
 
 .planner-modal__dialog {
 	position: relative;
-	max-width: min(940px, 94vw);
+	max-width: min(1160px, 96vw);
 	max-height: 90vh;
 	display: flex;
 	flex-direction: column;
@@ -704,6 +725,25 @@ body {
 	gap: 24px;
 }
 
+.plan-summary {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+
+.plan-summary__layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+	gap: 24px;
+	align-items: flex-start;
+}
+
+.plan-summary__itinerary {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+
 .plan-summary__head {
 	display: flex;
 	flex-direction: column;
@@ -727,6 +767,129 @@ body {
 .plan-summary__description {
 	margin: 0;
 	line-height: 1.6;
+}
+
+.plan-summary__sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.destination-intel__body {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 18px;
+}
+
+.destination-intel__map {
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+	min-height: 260px;
+	background: var(--surface-map-sidecar);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.destination-intel__address {
+	margin: 4px 0 0;
+	color: var(--text-muted);
+	font-size: 13px;
+	line-height: 1.45;
+	word-break: break-word;
+}
+
+.destination-intel__map img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.destination-intel__weather {
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--border);
+	padding: 16px;
+	background: var(--surface-card-alt);
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.weather-panel__current-stats {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.weather-temperature {
+	font-size: 32px;
+	font-weight: 700;
+}
+
+.weather-panel__forecast ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.weather-panel__forecast li {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	font-size: 13px;
+}
+
+.budget-breakdown__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+.budget-breakdown__body ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.budget-breakdown__row {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+}
+
+.budget-breakdown__figures {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 4px;
+	font-size: 13px;
+}
+
+.budget-breakdown__primary {
+	font-size: 18px;
+	font-weight: 600;
+}
+
+.budget-breakdown__bar {
+	height: 8px;
+	border-radius: 999px;
+	background: var(--surface-pill);
+	overflow: hidden;
+}
+
+.budget-breakdown__bar span {
+	display: block;
+	height: 100%;
+	background: linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(56, 189, 248, 0.85));
 }
 
 .plan-days {
@@ -847,6 +1010,10 @@ body {
 	margin: 0;
 	color: var(--text-muted);
 	font-size: 13px;
+}
+
+.map-sidecar__address {
+	word-break: break-word;
 }
 
 .map-sidecar h3 {
@@ -1304,12 +1471,33 @@ body {
 }
 
 @media (max-width: 1080px) {
+	.plan-summary__layout {
+		grid-template-columns: 1fr;
+	}
+
+	.plan-summary__sidebar {
+		order: -1;
+	}
+
+	.plan-summary__head {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
 	.workspace {
 		grid-template-columns: 1fr;
 	}
 
 	.workspace__secondary {
 		flex-direction: column-reverse;
+	}
+}
+
+@media (min-width: 1081px) {
+	.plan-summary__head {
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
 	}
 }
 

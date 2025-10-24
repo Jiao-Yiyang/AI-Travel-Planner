@@ -45,6 +45,7 @@ export interface TripPlan {
   id: string
   label?: string
   destination: string
+  destinationAddress?: string
   startDate: string
   endDate: string
   travelers: number
@@ -77,7 +78,8 @@ export type MapProvider = 'amap'
 
 export interface MapConfig {
   provider: MapProvider
-  amapKey: string
+  amapJsKey: string
+  amapServiceKey: string
 }
 
 export interface PlannerResponse {
