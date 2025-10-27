@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useApp } from '../context/AppContext'
-import type { MapConfig, ModelConfig, SupabaseConfig } from '../types'
+import type { MapConfig, ModelConfig, SpeechConfig, SupabaseConfig } from '../types'
 
 type TestStatus = 'idle' | 'testing' | 'success' | 'error'
+type EditableSpeechConfig = {
+  provider: SpeechConfig['provider']
+  appId: string
+  apiKey: string
+  apiSecret: string
+  accent: string
+}
 
 const ConfigPage = () => {
   const {
@@ -15,6 +22,9 @@ const ConfigPage = () => {
     testSupabase,
     mapConfig,
     updateMapConfig,
+    speechConfig,
+    updateSpeechConfig,
+    testSpeechConfig,
   } = useApp()
 
   const resolvedConfig = useMemo<ModelConfig>(() => ({
@@ -50,6 +60,21 @@ const ConfigPage = () => {
   const [mapStatus, setMapStatus] = useState<TestStatus>('idle')
   const [mapStatusMessage, setMapStatusMessage] = useState('')
 
+  const resolvedSpeechConfig = useMemo<SpeechConfig | null>(() => {
+    if (!speechConfig) return null
+    return { ...speechConfig }
+  }, [speechConfig])
+
+  const [localSpeechConfig, setLocalSpeechConfig] = useState<EditableSpeechConfig>({
+    provider: resolvedSpeechConfig?.provider ?? 'xfyun',
+    appId: resolvedSpeechConfig?.appId ?? '',
+    apiKey: resolvedSpeechConfig?.apiKey ?? '',
+    apiSecret: resolvedSpeechConfig?.apiSecret ?? '',
+    accent: resolvedSpeechConfig?.accent ?? '',
+  })
+  const [speechStatus, setSpeechStatus] = useState<TestStatus>('idle')
+  const [speechStatusMessage, setSpeechStatusMessage] = useState('')
+
   useEffect(() => {
     setLocalConfig(resolvedConfig)
   }, [resolvedConfig])
@@ -68,6 +93,16 @@ const ConfigPage = () => {
       amapServiceKey: resolvedMapConfig?.amapServiceKey ?? '',
     })
   }, [resolvedMapConfig])
+
+  useEffect(() => {
+    setLocalSpeechConfig({
+      provider: resolvedSpeechConfig?.provider ?? 'xfyun',
+      appId: resolvedSpeechConfig?.appId ?? '',
+      apiKey: resolvedSpeechConfig?.apiKey ?? '',
+      apiSecret: resolvedSpeechConfig?.apiSecret ?? '',
+      accent: resolvedSpeechConfig?.accent ?? '',
+    })
+  }, [resolvedSpeechConfig])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -154,6 +189,83 @@ const ConfigPage = () => {
     })
     setMapStatus('idle')
     setMapStatusMessage('')
+  }
+
+  const handleSpeechSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmedAppId = localSpeechConfig.appId.trim()
+    const trimmedApiKey = localSpeechConfig.apiKey.trim()
+    const trimmedApiSecret = localSpeechConfig.apiSecret.trim()
+    const trimmedAccent = localSpeechConfig.accent.trim()
+
+    if (!trimmedAppId || !trimmedApiKey || !trimmedApiSecret) {
+      updateSpeechConfig(null)
+      setSpeechStatus('success')
+      setSpeechStatusMessage('已清除语音识别配置，现在将回退到浏览器内置方案。')
+      return
+    }
+
+    const nextConfig: SpeechConfig = {
+      provider: localSpeechConfig.provider,
+      appId: trimmedAppId,
+      apiKey: trimmedApiKey,
+      apiSecret: trimmedApiSecret,
+      accent: trimmedAccent || undefined,
+    }
+
+    updateSpeechConfig(nextConfig)
+    setSpeechStatus('success')
+    setSpeechStatusMessage('科大讯飞语音识别配置已保存。')
+  }
+
+  const handleSpeechReset = () => {
+    setLocalSpeechConfig({
+      provider: resolvedSpeechConfig?.provider ?? 'xfyun',
+      appId: resolvedSpeechConfig?.appId ?? '',
+      apiKey: resolvedSpeechConfig?.apiKey ?? '',
+      apiSecret: resolvedSpeechConfig?.apiSecret ?? '',
+      accent: resolvedSpeechConfig?.accent ?? '',
+    })
+    setSpeechStatus('idle')
+    setSpeechStatusMessage('')
+  }
+
+  const handleSpeechClear = () => {
+    setLocalSpeechConfig({
+      provider: 'xfyun',
+      appId: '',
+      apiKey: '',
+      apiSecret: '',
+      accent: '',
+    })
+    updateSpeechConfig(null)
+    setSpeechStatus('success')
+    setSpeechStatusMessage('语音识别配置已清空。')
+  }
+
+  const handleSpeechTest = async () => {
+    const trimmedAppId = localSpeechConfig.appId.trim()
+    const trimmedApiKey = localSpeechConfig.apiKey.trim()
+    const trimmedApiSecret = localSpeechConfig.apiSecret.trim()
+    const trimmedAccent = localSpeechConfig.accent.trim()
+
+    if (!trimmedAppId || !trimmedApiKey || !trimmedApiSecret) {
+      setSpeechStatus('error')
+      setSpeechStatusMessage('请先填写完整的 AppID、API Key 与 API Secret。')
+      return
+    }
+
+    setSpeechStatus('testing')
+    setSpeechStatusMessage('正在连接科大讯飞并校验凭据…')
+    const result = await testSpeechConfig({
+      provider: localSpeechConfig.provider,
+      appId: trimmedAppId,
+      apiKey: trimmedApiKey,
+      apiSecret: trimmedApiSecret,
+      accent: trimmedAccent || undefined,
+    })
+    setSpeechStatus(result.ok ? 'success' : 'error')
+    setSpeechStatusMessage(result.message)
   }
 
   return (
@@ -320,6 +432,99 @@ const ConfigPage = () => {
               </div>
             )}
             <p className="muted">建议分别配置 Web JS Key（加载地图）与 Web 服务 Key（地理编码、天气）。任意一项留空将禁用对应能力。</p>
+          </div>
+        </section>
+
+        <section className="card config-card">
+          <header className="card__header">
+            <div>
+              <p className="card__eyebrow">语音输入</p>
+              <h2 className="card__title">科大讯飞实时语音识别</h2>
+            </div>
+          </header>
+          <div className="card__body">
+            <form className="settings-form" onSubmit={handleSpeechSubmit}>
+              <label>
+                <span>服务提供方</span>
+                <select
+                  value={localSpeechConfig.provider}
+                  onChange={(event) => setLocalSpeechConfig((prev) => ({
+                    ...prev,
+                    provider: event.target.value as SpeechConfig['provider'],
+                  }))}
+                >
+                  <option value="xfyun">科大讯飞（实时语音听写）</option>
+                </select>
+              </label>
+
+              <label>
+                <span>App ID</span>
+                <input
+                  type="text"
+                  placeholder="请填写控制台中的 AppID"
+                  value={localSpeechConfig.appId}
+                  onChange={(event) => setLocalSpeechConfig((prev) => ({ ...prev, appId: event.target.value }))}
+                />
+              </label>
+
+              <label>
+                <span>API Key</span>
+                <input
+                  type="password"
+                  placeholder="语音听写服务对应的 API Key"
+                  value={localSpeechConfig.apiKey}
+                  onChange={(event) => setLocalSpeechConfig((prev) => ({ ...prev, apiKey: event.target.value }))}
+                />
+              </label>
+
+              <label>
+                <span>API Secret</span>
+                <input
+                  type="password"
+                  placeholder="语音听写服务对应的 API Secret"
+                  value={localSpeechConfig.apiSecret}
+                  onChange={(event) => setLocalSpeechConfig((prev) => ({ ...prev, apiSecret: event.target.value }))}
+                />
+              </label>
+
+              <label>
+                <span>语音口音（可选）</span>
+                <select
+                  value={localSpeechConfig.accent}
+                  onChange={(event) => setLocalSpeechConfig((prev) => ({ ...prev, accent: event.target.value }))}
+                >
+                  <option value="">普通话（默认）</option>
+                  <option value="mandarin">普通话</option>
+                  <option value="cantonese">粤语</option>
+                  <option value="henanese">河南话</option>
+                  <option value="sichuanese">四川话</option>
+                  <option value="lzh">文言</option>
+                </select>
+              </label>
+
+              <div className="config-page__actions">
+                <button className="btn ghost" type="button" onClick={handleSpeechReset}>重置</button>
+                <div className="config-page__actions-right">
+                  <button
+                    className="btn ghost"
+                    type="button"
+                    onClick={handleSpeechTest}
+                    disabled={speechStatus === 'testing'}
+                  >
+                    {speechStatus === 'testing' ? '测试中…' : '测试链接'}
+                  </button>
+                  <button className="btn ghost" type="button" onClick={handleSpeechClear}>清空配置</button>
+                  <button className="btn" type="submit">保存配置</button>
+                </div>
+              </div>
+            </form>
+
+            {speechStatus !== 'idle' && (
+              <div className={`config-page__status config-page__status--${speechStatus}`}>
+                {speechStatusMessage}
+              </div>
+            )}
+            <p className="muted">填写讯飞开放平台语音听写 WebAPI 的凭据即可启用实时语音输入。清空表单保存后，将回退到浏览器内置的 Web Speech API。</p>
           </div>
         </section>
       </div>

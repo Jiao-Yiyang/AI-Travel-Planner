@@ -82,6 +82,16 @@ export interface MapConfig {
   amapServiceKey: string
 }
 
+export type SpeechProvider = 'xfyun'
+
+export interface SpeechConfig {
+  provider: SpeechProvider
+  appId: string
+  apiKey: string
+  apiSecret: string
+  accent?: string
+}
+
 export interface PlannerResponse {
   plan: TripPlan
   rawText: string

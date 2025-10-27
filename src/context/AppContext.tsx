@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { v4 as uuid } from 'uuid'
-import type { PlannerRequest, PlannerResponse, TripPlan, ModelConfig, SupabaseConfig, MapConfig } from '../types'
+import type { PlannerRequest, PlannerResponse, TripPlan, ModelConfig, SupabaseConfig, MapConfig, SpeechConfig } from '../types'
 import { loadTrips, upsertTrip, deleteTrip as removeTrip, clearTrips, updateTrip } from '../utils/storage'
 import { loadConfig, saveConfig } from '../utils/configStorage'
 import { generatePlan } from '../utils/ai'
@@ -15,6 +15,8 @@ import {
 import { loadSupabaseConfig, saveSupabaseConfig } from '../utils/supabaseConfigStorage'
 import { listRemoteTrips, upsertRemoteTrip, deleteRemoteTrip, replaceRemoteTrip, clearRemoteTrips } from '../utils/tripService'
 import { loadMapConfig, saveMapConfig } from '../utils/mapConfigStorage'
+import { loadSpeechConfig, saveSpeechConfig } from '../utils/speechConfigStorage'
+import { testIatCredentials } from '../utils/xfyun'
 
 const DEEPSEEK_MODEL = 'deepseek-chat'
 
@@ -31,6 +33,7 @@ interface AppContextValue {
   savedPlans: TripPlan[]
   modelConfig: ModelConfig | null
   mapConfig: MapConfig | null
+  speechConfig: SpeechConfig | null
   supabaseConfig: SupabaseConfig | null
   storageMode: 'guest' | 'supabase'
   currentUser: User | null
@@ -46,6 +49,8 @@ interface AppContextValue {
   clearSavedPlans: () => Promise<void>
   updateModelConfig: (cfg: ModelConfig) => void
   updateMapConfig: (cfg: MapConfig | null) => void
+  updateSpeechConfig: (cfg: SpeechConfig | null) => void
+  testSpeechConfig: (cfg: SpeechConfig) => Promise<{ ok: boolean; message: string }>
   testModelConnection: () => Promise<{ ok: boolean; message: string }>
   updateSupabaseConfig: (cfg: SupabaseConfig | null) => Promise<void>
   testSupabase: (cfg: SupabaseConfig) => Promise<{ ok: boolean; message: string }>
@@ -75,6 +80,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [savedPlans, setSavedPlans] = useState<TripPlan[]>([])
   const [modelConfig, setModelConfig] = useState<ModelConfig | null>(null)
   const [mapConfig, setMapConfig] = useState<MapConfig | null>(null)
+  const [speechConfig, setSpeechConfig] = useState<SpeechConfig | null>(null)
   const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig | null>(null)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -83,6 +89,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setModelConfig(loadConfig())
     setMapConfig(loadMapConfig())
+    setSpeechConfig(loadSpeechConfig())
   }, [])
 
   useEffect(() => {
@@ -483,6 +490,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveMapConfig(cfg)
   }, [])
 
+  const updateSpeechConfig = useCallback((cfg: SpeechConfig | null) => {
+    setSpeechConfig(cfg)
+    saveSpeechConfig(cfg)
+  }, [])
+
+  const testSpeechConfig = useCallback(async (cfg: SpeechConfig) => {
+    try {
+      if (!cfg.appId || !cfg.apiKey || !cfg.apiSecret) {
+        return { ok: false, message: '请先填写完整的 AppID、API Key 和 API Secret。' }
+      }
+      const result = await testIatCredentials(cfg)
+      return result
+    } catch (error) {
+      console.warn('[speech-config] test failed', error)
+      const message = error instanceof Error ? error.message : '测试失败，出现未知错误。'
+      return { ok: false, message }
+    }
+  }, [])
+
   const updateSupabaseConfig = useCallback(async (cfg: SupabaseConfig | null) => {
     setSupabaseConfig(cfg)
     saveSupabaseConfig(cfg)
@@ -555,6 +581,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       savedPlans,
       modelConfig,
       mapConfig,
+      speechConfig,
       supabaseConfig,
       storageMode,
       currentUser,
@@ -570,6 +597,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearSavedPlans,
       updateModelConfig,
       updateMapConfig,
+      updateSpeechConfig,
+  testSpeechConfig,
       testModelConnection,
       updateSupabaseConfig,
       testSupabase: testSupabaseConnection,
@@ -589,6 +618,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       modelConfig,
       mapConfig,
       supabaseConfig,
+      speechConfig,
       storageMode,
       currentUser,
       authLoading,
@@ -606,6 +636,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signInAsGuest,
       testSupabaseConnection,
       updateMapConfig,
+      updateSpeechConfig,
+      testSpeechConfig,
     ]
   )
 
